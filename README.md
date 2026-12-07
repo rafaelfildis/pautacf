@@ -445,6 +445,21 @@ alterado e aparece numa lista para revisão. Nas Observações entra só texto g
 valor), nunca o trecho da publicação. A Pesquisa nacional também aceita o **Nº do processo**: com
 ele preenchido, traz todas as publicações desse processo, sem filtro de tribunal ou período.
 
+### Planilha de sentenças e acórdãos conferidos
+
+A planilha conferida pelo escritório (`processos-agibank-sentenca-acordao.csv`, colunas
+`numero_processo`, `tipo_decisao`, `data_decisao`, `resultado_categoria`, `dano_moral`,
+`valor_dano_moral`, `decisao_recursal`…) é conferência humana e prevalece sobre o que estava lançado:
+
+```bash
+node scripts/processos/aplicar_planilha_decisoes.mjs processos-agibank-sentenca-acordao.csv AAAA-MM-DD
+```
+
+Atualiza resultado e dano moral na aba Demandas de massa e na base geral (resultado conferido nos
+autos, preservado pelo `gerar_base --herdar`). Linhas "não identificado" não alteram nada. As
+Observações são montadas pelo script (data, resultado, valor, desfecho na Turma Recursal); texto
+livre da planilha (autor, resultado, observação) nunca é copiado. Rodar de novo não duplica notas.
+
 ### Carteira do escritório
 
 Os processos do escritório (`assets/data/processos-base.json`) por tese: barras de resultado,
@@ -459,6 +474,7 @@ teses.html                      página (duas abas)
 assets/js/teses/pesquisa.js     pesquisa nacional (DJEN e DataJud)
 assets/js/teses/conferencia.js  conferência da carteira no DJEN
 scripts/processos/aplicar_conferencia_djen.mjs  aplica o arquivo da conferência à aba
+scripts/processos/aplicar_planilha_decisoes.mjs aplica a planilha de sentenças e acórdãos
 assets/js/teses/sentenca.js     leitura do dispositivo das sentenças
 assets/js/teses/teses.js        carteira do escritório
 assets/css/teses.css            estilos
