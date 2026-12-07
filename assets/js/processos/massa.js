@@ -178,7 +178,7 @@ function renderMapas() {
     const doUf = lista.filter((p) => p.uf === uf);
     const cUf = contar(doUf);
     const titulo = el('div', { class: 'm-mapa__titulo' });
-    titulo.append(el('strong', {}, nomeUf(uf)), el('span', {}, `${cUf.total} processos · ${cUf.proc} procedentes · ${cUf.dm} com dano moral`));
+    titulo.append(el('strong', {}, nomeUf(uf)), el('span', {}, `${cUf.total} processo${cUf.total === 1 ? '' : 's'} · ${cUf.proc} procedente${cUf.proc === 1 ? '' : 's'} · ${cUf.dm} com dano moral`));
     caixa.append(titulo);
     const svg = svgEl('svg', { viewBox: `${bx - pad} ${by - pad} ${bw + 2 * pad} ${bh + 2 * pad}`, role: 'img', 'aria-label': `Mapa de ${nomeUf(uf)} com os processos por comarca` });
     svg.append(svgEl('path', { d: m.d, class: 'estado' }));
