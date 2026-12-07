@@ -151,3 +151,35 @@ export function contemPalavras(texto, consulta) {
     .split(' ').filter((p) => p.length >= 3 && !['dos', 'das', 'com', 'por', 'para', 'sem', 'que'].includes(p));
   return frases.every((f) => n.includes(f)) && resto.every((p) => n.includes(p));
 }
+
+export const RESULTADOS_RECURSO = {
+  provido: 'Recurso provido',
+  parcial: 'Recurso parcialmente provido',
+  negado: 'Recurso não provido',
+  nao_conhecido: 'Recurso não conhecido',
+  nao_classificado: 'Não classificado',
+};
+
+/**
+ * Resultado de acórdão ou decisão monocrática de Turma Recursal.
+ * @returns {{recurso: string, trecho: string}}
+ */
+export function classificarAcordao(textoBruto) {
+  const limpo = textoLimpo(textoBruto);
+  const n = normalizarTexto(textoBruto);
+  if (!n) return { recurso: 'nao_classificado', trecho: '' };
+  const marcas = /(acordam|ante o exposto|diante do exposto|pelo exposto|isto posto|posto isso|isso posto|por todo o exposto|em face do exposto)/g;
+  let ini = -1;
+  let m;
+  while ((m = marcas.exec(n))) if (/provimento|provid|seguimento|conhec|desprovid|improvid/.test(n.slice(m.index, m.index + 600))) ini = m.index;
+  if (ini < 0) ini = Math.max(0, n.search(/(dar|negar|nego|dou|deu|negou)(-lhe)? (parcial )?(provimento|seguimento)/) - 120);
+  const d = n.slice(Math.max(0, ini), Math.max(0, ini) + 1500);
+  let recurso = 'nao_classificado';
+  if (/nao conhec\w* d[oe] recurso|recurso nao conhecido|deixo de conhecer/.test(d)) recurso = 'nao_conhecido';
+  else if (/(negar|nego|negou|negando)(-lhe)? (provimento|seguimento)|desprovid|improvid|conhecid\w* e (des|im)provid/.test(d)) recurso = 'negado';
+  else if (/(dar|dou|deu|dando)(-lhe)? parcial provimento|parcialmente provid|provimento parcial/.test(d)) recurso = 'parcial';
+  else if (/(dar|dou|deu|dando)(-lhe)? provimento|recurso provido|conhecid\w* e provid/.test(d)) recurso = 'provido';
+  const proporcao = limpo.length / Math.max(1, n.length);
+  const a = Math.floor(Math.max(0, ini) * proporcao);
+  return { recurso, trecho: limpo.slice(a, a + 900) };
+}

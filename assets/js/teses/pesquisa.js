@@ -97,7 +97,7 @@ function chaveRegistro(item) {
 
 // ------------------------------------------------------------------ DJEN
 
-async function consultarDjen(params, sinal) {
+export async function consultarDjen(params, sinal) {
   const viaProxy = proxy() && estado.config.proxyDjen;
   const base = viaProxy ? `${proxy()}/djen/comunicacao` : DJEN_DIRETO;
   const url = `${base}?${new URLSearchParams(params)}`;
@@ -475,6 +475,7 @@ function lerConsulta() {
   return {
     chave: $('#pChave').value.trim(),
     parte: $('#pParte').value.trim(),
+    numero: $('#pNumero').value.replace(/\D/g, ''),
     inicio: $('#pInicio').value,
     fim: $('#pFim').value,
     tipo: $('#pTipo').value,
@@ -485,6 +486,7 @@ function lerConsulta() {
 }
 
 function validar(c) {
+  if (c.numero) return c.numero.length === 20 ? null : 'O número do processo deve ter 20 dígitos (formato CNJ).';
   if (c.chave.replace(/"/g, '').trim().length < 3) return 'Informe ao menos uma palavra-chave com 3 letras.';
   if (!c.tribunais.length) return 'Escolha ao menos um tribunal.';
   if (!c.inicio || !c.fim || c.inicio > c.fim) return 'Confira o período: a data inicial deve ser anterior à final.';
@@ -520,6 +522,33 @@ async function pesquisar(evento) {
 
   let bloqueio = null;
   try {
+    if (consulta.numero) {
+      // Consulta de um processo: todas as publicações dele no DJEN, sem filtro de data.
+      const item = el('li', {}, 'Consultando o processo…');
+      log.append(item);
+      status.textContent = 'Consultando o DJEN pelo número do processo…';
+      try {
+        for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+          const { itens } = await consultarDjen({ numeroProcesso: consulta.numero, pagina: String(pagina), itensPorPagina: String(POR_PAGINA) }, signal);
+          estado.lidas += itens.length;
+          for (const it of itens) if (aceitar(it, consulta)) registrar(it, it.siglaTribunal || '—');
+          item.textContent = `${fmtInt.format(estado.lidas)} publicações do processo lidas, ${estado.registros.size} sentenças/acórdãos`;
+          renderizarResultados();
+          if (itens.length < POR_PAGINA) break;
+          await espera(PAUSA_MS, signal);
+        }
+        item.className = 'ok';
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        item.className = 'erro';
+        item.textContent = e.message;
+        if (e.bloqueio) bloqueio = e;
+      }
+      $('#pBarra').style.width = '100%';
+      renderizarResultados();
+      status.textContent = bloqueio ? `Pesquisa interrompida: ${bloqueio.message}` : `Concluída: ${estado.registros.size} sentenças/acórdãos em ${fmtInt.format(estado.lidas)} publicações do processo.`;
+      return;
+    }
     for (const tribunal of consulta.tribunais) {
       const item = el('li', {}, `${tribunal}: consultando…`);
       log.append(item);
