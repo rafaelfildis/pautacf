@@ -73,3 +73,20 @@ test('publicação de sentença identificada pelo tipo ou pelo dispositivo', () 
   assert.ok(pareceSentenca({ tipoDocumento: 'Intimação', texto: 'Ante o exposto, julgo improcedentes os pedidos.' }));
   assert.ok(!pareceSentenca({ tipoDocumento: 'Despacho', texto: 'Intime-se a parte autora.' }));
 });
+
+import { classificarAcordao } from '../assets/js/teses/sentenca.js';
+
+test('acórdão que nega provimento (súmula de julgamento)', () => {
+  const a = classificarAcordao('SÚMULA DE JULGAMENTO. RECURSO CONHECIDO E IMPROVIDO. Acordam os membros da Segunda Turma Recursal, por unanimidade, conhecer do recurso, negando-lhe provimento, mantendo a sentença.');
+  assert.equal(a.recurso, 'negado');
+});
+
+test('decisão monocrática que nega seguimento', () => {
+  const a = classificarAcordao('Ante o exposto, NEGO SEGUIMENTO AO RECURSO INOMINADO, nos termos do Enunciado 177/FONAJE, mantendo a sentença.');
+  assert.equal(a.recurso, 'negado');
+});
+
+test('acórdão que dá provimento e que dá parcial provimento', () => {
+  assert.equal(classificarAcordao('Acordam os juízes, por unanimidade, em conhecer do recurso e dar-lhe provimento para julgar procedente o pedido.').recurso, 'provido');
+  assert.equal(classificarAcordao('Diante do exposto, CONHEÇO DO RECURSO e DOU-LHE PARCIAL PROVIMENTO para fixar danos morais de R$ 2.000,00.').recurso, 'parcial');
+});

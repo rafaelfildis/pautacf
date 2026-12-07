@@ -100,12 +100,15 @@
       <div class="pesquisa__linha">
         <label class="campo campo--busca pesquisa__chave">
           <span class="campo__icone" aria-hidden="true">⌕</span>
-          <input type="search" id="pChave" required
+          <input type="search" id="pChave"
                  placeholder='Palavras-chave da tese, ex.: tarifa comunicação digital  ·  "aspas" para frase exata'
                  aria-label="Palavras-chave">
         </label>
         <label class="campo pesquisa__parte">
           <input type="text" id="pParte" placeholder="Parte (opcional), ex.: Agibank" aria-label="Parte">
+        </label>
+        <label class="campo pesquisa__numero" title="Com o número preenchido, a pesquisa traz todas as publicações desse processo, sem filtro de tribunal ou período">
+          <input type="text" id="pNumero" inputmode="numeric" placeholder="Nº do processo (opcional)" aria-label="Número do processo">
         </label>
       </div>
 
@@ -190,6 +193,36 @@
         <button class="btn btn--fantasma btn--mini pesquisa__config" type="button" id="btnConfigPesquisa" title="Intermediário (proxy) para o DataJud e o DJEN">⚙ Intermediário</button>
       </div>
     </form>
+
+    <section class="painel cartao" id="conferencia" aria-labelledby="tituloConferencia">
+      <header class="cartao__topo">
+        <div>
+          <h2 class="cartao__titulo" id="tituloConferencia">Conferir a carteira no DJEN</h2>
+          <p class="cartao__sub">Consulta no DJEN, pelo número, os processos da aba Demandas de massa, lê a sentença e o acórdão mais
+            recentes de cada um e mostra o que mudou. Ao final, baixe o arquivo e envie para
+            atualizar o painel.</p>
+        </div>
+        <div class="cartao__controles">
+          <label class="campo">
+            <select id="cEscopo" aria-label="Quais processos conferir">
+              <option value="todos">Todos da aba (sentenças e acórdãos)</option>
+              <option value="pendentes">Só os pendentes</option>
+            </select>
+          </label>
+          <button class="btn btn--ouro btn--mini" id="btnConferir" type="button">Conferir no DJEN</button>
+          <button class="btn btn--fantasma btn--mini" id="btnCancelarConferir" type="button" hidden>Cancelar</button>
+          <button class="btn btn--fantasma btn--mini" id="btnBaixarConferencia" type="button" disabled>Baixar arquivo</button>
+        </div>
+      </header>
+      <div id="cProgresso" hidden aria-live="polite">
+        <div class="progresso"><span class="progresso__barra" id="cBarra"></span></div>
+        <p class="cartao__sub" id="cStatus">—</p>
+        <p class="cartao__sub" id="cResumo"></p>
+        <div class="tabela-rolagem tabela-rolagem--alta">
+          <table class="tabela tabela--compacta tabela--conferencia" id="cTabela"></table>
+        </div>
+      </div>
+    </section>
 
     <section class="painel cartao" id="pProgresso" hidden aria-live="polite">
       <div class="progresso"><span class="progresso__barra" id="pBarra"></span></div>
@@ -438,5 +471,6 @@
 <script type="module" src="assets/js/auth.js"></script>
 <script type="module" src="assets/js/teses/teses.js"></script>
 <script type="module" src="assets/js/teses/pesquisa.js"></script>
+<script type="module" src="assets/js/teses/conferencia.js"></script>
 </body>
 </html>

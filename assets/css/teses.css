@@ -262,3 +262,13 @@
 .selo-dano-moral--nao { color: var(--prata-300); font-weight: 500; }
 .selo-dano-moral--indef .selo-dano-moral__icone { background: rgba(168, 176, 189, 0.35); color: var(--marinho-900); }
 .selo-dano-moral--indef { color: var(--prata-400); font-weight: 500; }
+
+/* ---------- Conferência no DJEN ---------- */
+.pesquisa__numero { flex: 1 1 200px; }
+.pesquisa__numero input { width: 100%; }
+#cProgresso { display: flex; flex-direction: column; gap: 8px; }
+.tabela--conferencia td { vertical-align: top; }
+.tabela--conferencia tr.linha--novidade td { background: rgba(201, 169, 97, 0.06); }
+.tabela--conferencia tr.linha--novidade td:first-child { box-shadow: inset 3px 0 0 var(--ouro-500); }
+.tabela--conferencia .decisao__trecho p { max-width: 60ch; }
+.erro-texto { color: var(--t-imp); font-size: 12.5px; }

@@ -428,6 +428,23 @@ O DJEN só responde a acessos feitos do Brasil, e o DataJud não aceita chamadas
 **⚙ Intermediário**. Ele só repassa essas duas consultas e só aceita o endereço do painel
 (variável `ORIGENS`). Nada é gravado: os resultados ficam na aba do navegador.
 
+### Conferência da carteira no DJEN
+
+No cartão **Conferir a carteira no DJEN** (aba Pesquisa nacional), o navegador consulta o DJEN pelo
+número de cada processo da aba Demandas de massa (todos, ou só os pendentes), lê a sentença e o
+acórdão mais recentes (`classificarSentenca` e `classificarAcordao`) e mostra o que mudou. O botão
+**Baixar arquivo** gera `conferencia-djen-AAAA-MM-DD.json`, aplicado com:
+
+```bash
+node scripts/processos/aplicar_conferencia_djen.mjs conferencia-djen-AAAA-MM-DD.json
+```
+
+O script só preenche o que está pendente (processo aguardando sentença, dano moral não
+identificado) e resume acórdãos nas Observações; resultado já lançado que diverge do DJEN não é
+alterado e aparece numa lista para revisão. Nas Observações entra só texto gerado (data, resultado,
+valor), nunca o trecho da publicação. A Pesquisa nacional também aceita o **Nº do processo**: com
+ele preenchido, traz todas as publicações desse processo, sem filtro de tribunal ou período.
+
 ### Carteira do escritório
 
 Os processos do escritório (`assets/data/processos-base.json`) por tese: barras de resultado,
@@ -440,6 +457,8 @@ moral = procedentes com dano moral ÷ sentenças de mérito. Acordos e extinçõ
 ```
 teses.html                      página (duas abas)
 assets/js/teses/pesquisa.js     pesquisa nacional (DJEN e DataJud)
+assets/js/teses/conferencia.js  conferência da carteira no DJEN
+scripts/processos/aplicar_conferencia_djen.mjs  aplica o arquivo da conferência à aba
 assets/js/teses/sentenca.js     leitura do dispositivo das sentenças
 assets/js/teses/teses.js        carteira do escritório
 assets/css/teses.css            estilos
