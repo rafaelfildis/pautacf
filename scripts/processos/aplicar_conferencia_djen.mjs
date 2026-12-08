@@ -9,6 +9,8 @@
  * - Resultado já lançado e diferente do DJEN: não é alterado; vai para a lista
  *   de divergências impressa no final, para revisão.
  * - Acórdão de Turma Recursal: resumido em Observações (sem mudar o resultado).
+ * - Procedência de outra tese (escopo "toda a carteira", origem "base"): preenche
+ *   na base geral só o dano moral e o valor, se ainda não conferidos.
  * Nas Observações entra só texto gerado aqui (data, resultado, valor), nunca o
  * trecho da publicação, que pode conter nomes de partes.
  */
@@ -19,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ARQ = resolve(RAIZ, 'assets', 'data', 'demandas-massa.json');
+const ARQ_BASE = resolve(RAIZ, 'assets', 'data', 'processos-base.json');
 
 const arquivo = process.argv[2];
 if (!arquivo) {
@@ -29,6 +32,28 @@ if (!arquivo) {
 const conferencia = JSON.parse(readFileSync(arquivo, 'utf-8'));
 const base = JSON.parse(readFileSync(ARQ, 'utf-8'));
 const porNumero = new Map(base.processos.map((p) => [p.n, p]));
+const geral = JSON.parse(readFileSync(ARQ_BASE, 'utf-8'));
+const porBase = new Map(geral.registros.map((r) => [r.numero, r]));
+let baseAlterada = false;
+
+/** Procedência da base geral (fora da aba): só o dano moral é preenchido. */
+function aplicarNaBase(item, log) {
+  const b = porBase.get(item.n);
+  const s = item.sentenca;
+  if (!b) { log.ausentes.push(item.n); return; }
+  if (!s || !['procedente', 'parcial'].includes(b.resultado)) { log.semNada += 1; return; }
+  if (!['procedente', 'parcial'].includes(s.resultado)) {
+    if (s.resultado !== 'nao_classificado') log.divergencia.push(`${b.numero} ${b.municipio}/${b.uf}: base ${b.resultado} × DJEN ${s.resultado} (${br(s.data)})`);
+    else log.semNada += 1;
+    return;
+  }
+  if (b.danoMoral == null && s.danoMoral != null) {
+    b.danoMoral = s.danoMoral;
+    if (s.danoMoral && s.valor) b.valorDanoMoral = s.valor;
+    baseAlterada = true;
+    log.dano.push(`${b.numero} ${b.municipio}/${b.uf} (base geral): dano moral ${s.danoMoral ? `sim${s.valor ? ` (${real(s.valor)})` : ''}` : 'não'}`);
+  } else log.semNada += 1;
+}
 
 const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 const real = (v) => `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -42,7 +67,11 @@ const REC = { provido: 'deu provimento ao recurso', parcial: 'deu parcial provim
 const log = { resultado: [], dano: [], acordao: [], divergencia: [], semNada: 0, ausentes: [] };
 for (const item of conferencia.itens || []) {
   const p = porNumero.get(item.n);
-  if (!p) { log.ausentes.push(item.n); continue; }
+  if (!p || item.origem === 'base') {
+    if (p && item.sentenca?.danoMoral != null && p.dm == null && ['procedente', 'parcial'].includes(p.r)) p.dm = item.sentenca.danoMoral;
+    aplicarNaBase(item, log);
+    continue;
+  }
   const s = item.sentenca;
   const notas = [];
   if (s && RES[s.resultado]) {
@@ -83,6 +112,7 @@ for (const item of conferencia.itens || []) {
 base.geradoEm = new Date().toISOString().slice(0, 10);
 if (!/conferência no DJEN/.test(base.fonte)) base.fonte += '; conferência no DJEN pela página Análise de teses';
 writeFileSync(ARQ, `${JSON.stringify(base)}\n`);
+if (baseAlterada) writeFileSync(ARQ_BASE, `${JSON.stringify(geral)}\n`);
 
 const secao = (titulo, lista) => console.log(`${titulo} (${lista.length})${lista.length ? `:\n  ${lista.join('\n  ')}` : ''}`);
 secao('Resultados preenchidos', log.resultado);

@@ -101,7 +101,7 @@
         <label class="campo campo--busca pesquisa__chave">
           <span class="campo__icone" aria-hidden="true">⌕</span>
           <input type="search" id="pChave"
-                 placeholder='Palavras-chave da tese, ex.: tarifa comunicação digital  ·  "aspas" para frase exata'
+                 placeholder='Palavras-chave; várias teses separadas por vírgula, ex.: tarifa comunicação digital, débito seguro, agi+, agi protege'
                  aria-label="Palavras-chave">
         </label>
         <label class="campo pesquisa__parte">
@@ -207,6 +207,7 @@
             <select id="cEscopo" aria-label="Quais processos conferir">
               <option value="todos">Todos da aba (sentenças e acórdãos)</option>
               <option value="pendentes">Só os pendentes</option>
+              <option value="dano_base">Procedências de toda a carteira com dano moral a conferir</option>
             </select>
           </label>
           <button class="btn btn--ouro btn--mini" id="btnConferir" type="button">Conferir no DJEN</button>
@@ -256,6 +257,23 @@
           <table class="tabela tabela--teses" id="rTabelaTribunais"></table>
         </div>
         <div class="grafico__dica" id="rDica" hidden></div>
+      </section>
+
+      <section class="painel cartao" aria-labelledby="tituloMensal">
+        <header class="cartao__topo">
+          <div>
+            <h2 class="cartao__titulo" id="tituloMensal">Procedências com dano moral mês a mês</h2>
+            <p class="cartao__sub" id="rMensalSub">Sentenças procedentes ou parcialmente procedentes com dano moral, pela data de publicação no DJEN. Em destaque, o tribunal com mais condenações no mês.</p>
+          </div>
+          <div class="cartao__acoes">
+            <label class="campo campo--mini"><select id="rMensalTese" aria-label="Tese"><option value="">Todas as teses</option></select></label>
+            <button class="btn btn--fantasma btn--mini" id="btnCsvMensal" type="button">Exportar CSV</button>
+          </div>
+        </header>
+        <p class="mensal__resumo" id="rMensalResumo"></p>
+        <div class="tabela-rolagem">
+          <table class="tabela tabela--compacta tabela--mensal" id="rTabelaMensal"></table>
+        </div>
       </section>
 
       <section class="painel cartao" aria-labelledby="tituloOrgaos">

@@ -90,3 +90,35 @@ test('acórdão que dá provimento e que dá parcial provimento', () => {
   assert.equal(classificarAcordao('Acordam os juízes, por unanimidade, em conhecer do recurso e dar-lhe provimento para julgar procedente o pedido.').recurso, 'provido');
   assert.equal(classificarAcordao('Diante do exposto, CONHEÇO DO RECURSO e DOU-LHE PARCIAL PROVIMENTO para fixar danos morais de R$ 2.000,00.').recurso, 'parcial');
 });
+
+import { alternativas } from '../assets/js/teses/sentenca.js';
+import { mesesEntre, porMes } from '../assets/js/teses/mensal.js';
+
+test('várias teses separadas por vírgula: basta uma delas', () => {
+  const q = 'TARIFA DE COMUNICAÇÃO DIGITAL, DEBITO SEGURO, AGI+, AGI PROTEGE';
+  assert.deepEqual(alternativas(q), ['TARIFA DE COMUNICAÇÃO DIGITAL', 'DEBITO SEGURO', 'AGI+', 'AGI PROTEGE']);
+  assert.ok(contemPalavras('descontos sob a rubrica Débito de Seguro', q));
+  assert.ok(contemPalavras('Programa de Benefícios – Agi+', q));
+  assert.ok(contemPalavras('serviço Agi Protege', q));
+  assert.ok(!contemPalavras('Banco Agibank: tarifa de pacote de serviços', q));
+});
+
+test('procedências com dano moral mês a mês, com líder do mês', () => {
+  assert.deepEqual(mesesEntre('2025-11-15', '2026-02-01'), ['2025-11', '2025-12', '2026-01', '2026-02']);
+  const r = (tribunal, data, resultado, danoMoral, orgao = 'JEC') => ({ tribunal, data, resultado, danoMoral, orgao, valor: danoMoral ? 3000 : null });
+  const lista = [
+    r('TJBA', '2026-01-10', 'procedente', true), r('TJBA', '2026-01-20', 'parcial', true, 'JEC 2'), r('TJES', '2026-01-05', 'parcial', true),
+    r('TJES', '2026-02-03', 'procedente', true), r('TJBA', '2026-02-04', 'improcedente', false), r('TJCE', '2026-02-09', 'parcial', false),
+    { ...r('TJBA', '2026-02-10', 'procedente', true), acordao: true },
+  ];
+  const { linhas, totais, ranking } = porMes(lista, ['TJBA', 'TJES', 'TJCE'], '2026-01-01', '2026-03-31');
+  assert.equal(linhas.length, 3);
+  assert.deepEqual(linhas[0].lideres, ['TJBA']);
+  assert.equal(linhas[0].celulas.TJBA.dm, 2);
+  assert.deepEqual(linhas[1].lideres, ['TJES']);
+  assert.equal(linhas[1].celulas.TJBA.merito, 1);
+  assert.deepEqual(linhas[2].lideres, []);
+  assert.equal(totais.TJBA.dm, 2);
+  assert.equal(totais.TJES.liderancas, 1);
+  assert.equal(ranking[0], 'TJBA');
+});

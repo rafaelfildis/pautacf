@@ -428,6 +428,19 @@ O DJEN só responde a acessos feitos do Brasil, e o DataJud não aceita chamadas
 **⚙ Intermediário**. Ele só repassa essas duas consultas e só aceita o endereço do painel
 (variável `ORIGENS`). Nada é gravado: os resultados ficam na aba do navegador.
 
+### Várias teses e relatório mês a mês
+
+No campo de palavras-chave, várias teses vão separadas por vírgula (ou `;`, `|`, ` OU `): a
+sentença entra se tiver todas as palavras de ao menos uma delas, ex.:
+`tarifa de comunicação digital, débito seguro, agi+, agi protege`. Com a parte informada (ex.:
+Agibank), o DJEN é consultado pelo nome da parte e as teses são conferidas no texto; sem parte, cada
+tese é consultada separadamente. Cada sentença guarda as teses encontradas (coluna Tese do CSV).
+
+O cartão **Procedências com dano moral mês a mês** conta, por mês de publicação e tribunal, as
+sentenças procedentes ou parciais com dano moral, destaca o líder de cada mês e a vara com mais
+condenações, e traz no rodapé total, meses na liderança e taxa com dano moral por tribunal. Filtra
+por tese e exporta CSV (`assets/js/teses/mensal.js`).
+
 ### Conferência da carteira no DJEN
 
 No cartão **Conferir a carteira no DJEN** (aba Pesquisa nacional), o navegador consulta o DJEN pelo
@@ -438,6 +451,10 @@ acórdão mais recentes (`classificarSentenca` e `classificarAcordao`) e mostra 
 ```bash
 node scripts/processos/aplicar_conferencia_djen.mjs conferencia-djen-AAAA-MM-DD.json
 ```
+
+No escopo **Procedências de toda a carteira com dano moral a conferir**, a conferência lê a base
+geral (`processos-base.json`) e consulta todas as procedências, de qualquer tese ou parte adversa,
+cujo dano moral ainda não foi conferido; o script grava na base geral só o dano moral e o valor.
 
 O script só preenche o que está pendente (processo aguardando sentença, dano moral não
 identificado) e resume acórdãos nas Observações; resultado já lançado que diverge do DJEN não é

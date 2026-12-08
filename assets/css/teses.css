@@ -272,3 +272,19 @@
 .tabela--conferencia tr.linha--novidade td:first-child { box-shadow: inset 3px 0 0 var(--ouro-500); }
 .tabela--conferencia .decisao__trecho p { max-width: 60ch; }
 .erro-texto { color: var(--t-imp); font-size: 12.5px; }
+
+/* Procedências com dano moral mês a mês */
+.cartao__acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mensal__resumo { margin: 0 0 12px; color: var(--prata-200, #cfd6e4); line-height: 1.5; }
+.mensal__resumo strong { color: var(--prata-100); }
+.tabela--mensal th.num, .tabela--mensal td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabela--mensal td.zero { color: var(--prata-500, #7d8799); }
+.tabela--mensal td.lider { color: var(--t-dm); font-weight: 700; box-shadow: inset 0 -2px 0 var(--t-dm); }
+.tabela--mensal td.mensal__orgao { min-width: 220px; font-size: 0.85em; }
+.tabela--mensal tfoot td { padding: 6px 10px; font-weight: 600; border-top: 1px solid var(--marinho-700, #2a3a55); }
+.campo--mini select { padding: 6px 10px; font-size: 12px; max-width: 240px; }
+@media (max-width: 640px) {
+  .cartao__controles { flex-wrap: wrap; max-width: 100%; }
+  #rFiltroResultado { flex-wrap: wrap; }
+  #rFiltroResultado .segmento__opcao { flex: 1 1 auto; }
+}
