@@ -452,6 +452,10 @@ acórdão mais recentes (`classificarSentenca` e `classificarAcordao`) e mostra 
 node scripts/processos/aplicar_conferencia_djen.mjs conferencia-djen-AAAA-MM-DD.json
 ```
 
+No escopo **Procedências de toda a carteira com dano moral a conferir**, a conferência lê a base
+geral (`processos-base.json`) e consulta todas as procedências, de qualquer tese ou parte adversa,
+cujo dano moral ainda não foi conferido; o script grava na base geral só o dano moral e o valor.
+
 O script só preenche o que está pendente (processo aguardando sentença, dano moral não
 identificado) e resume acórdãos nas Observações; resultado já lançado que diverge do DJEN não é
 alterado e aparece numa lista para revisão. Nas Observações entra só texto gerado (data, resultado,

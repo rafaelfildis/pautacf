@@ -50,6 +50,18 @@ export function pendentes(processos, escopo = 'pendentes') {
     || /a conferir|conferir/i.test(p.o || ''));
 }
 
+/** Procedências de toda a carteira (base geral) cujo dano moral ainda não foi conferido. */
+export function procedenciasSemDano(registros) {
+  return registros
+    .filter((r) => ['procedente', 'parcial'].includes(r.resultado) && r.danoMoral == null && r.numero)
+    .map((r) => ({ n: r.numero, uf: r.uf || '', m: r.municipio || r.unidade || '—', t: r.tese || '', r: r.resultado, dm: null, origem: 'base' }));
+}
+
+async function procedenciasDaBase() {
+  const resp = await fetch('assets/data/processos-base.json', { cache: 'no-cache' });
+  return procedenciasSemDano((await resp.json()).registros || []);
+}
+
 async function publicacoes(numero, sinal) {
   const digitos = numero.replace(/\D/g, '');
   const todas = [];
@@ -144,12 +156,11 @@ async function conferir() {
   $('#btnBaixarConferencia').disabled = true;
   const linhas = [];
   try {
-    const resp = await fetch('assets/data/demandas-massa.json', { cache: 'no-cache' });
-    const base = await resp.json();
-    const lista = pendentes(base.processos, $('#cEscopo').value);
+    const escopo = $('#cEscopo').value;
+    const lista = escopo === 'dano_base' ? await procedenciasDaBase() : pendentes((await (await fetch('assets/data/demandas-massa.json', { cache: 'no-cache' })).json()).processos, escopo);
     status.textContent = `Conferindo ${lista.length} processos no DJEN…`;
     for (const [i, p] of lista.entries()) {
-      const linha = { n: p.n, uf: p.uf, m: p.m, t: p.t, aba: { r: p.r, dm: p.dm ?? null } };
+      const linha = { n: p.n, uf: p.uf, m: p.m, t: p.t, aba: { r: p.r, dm: p.dm ?? null }, ...(p.origem ? { origem: p.origem } : {}) };
       try {
         Object.assign(linha, lerProcesso(await publicacoes(p.n, signal)));
         linha.notas = novidade(p, linha);
