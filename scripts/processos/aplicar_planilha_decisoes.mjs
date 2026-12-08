@@ -138,6 +138,18 @@ for (const l of linhas) {
   if (!res) { log.semResultado.push(n); continue; }
   const { r, decadencia } = res;
   const dano = danoDe(l, r);
+  // Dano moral "não identificado" na planilha não apaga o que já estava conferido
+  // para o mesmo resultado (aba ou base).
+  if (dano.dm === null) {
+    const pm = porMassa.get(n);
+    const pb = porBase.get(n);
+    const conhecido = pm ? (pm.r === r ? pm.dm ?? null : null) : (pb?.resultado === NA_BASE[r] ? pb.danoMoral ?? null : null);
+    if (conhecido !== null) {
+      dano.dm = conhecido;
+      const v = (pm?.o || '').match(/com dano moral de R\$ ([\d.]+,\d{2})/);
+      if (conhecido && v) dano.valor = Number(v[1].replace(/\./g, '').replace(',', '.'));
+    }
+  }
 
   const p = porMassa.get(n);
   if (p) {
