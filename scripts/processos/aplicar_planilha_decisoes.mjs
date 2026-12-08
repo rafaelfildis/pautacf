@@ -186,6 +186,8 @@ for (const l of linhas) {
     b.dataSentenca = l.data_decisao.split('/').reverse().join('-');
   }
   b.danoMoral = dano.dm;
+  if (dano.dm === true && dano.valor) b.valorDanoMoral = dano.valor;
+  else if (dano.dm !== true) delete b.valorDanoMoral;
 }
 
 massa.geradoEm = dataPlanilha;

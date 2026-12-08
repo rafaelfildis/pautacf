@@ -13,6 +13,7 @@ import { seloDano, seloContagem } from './selo-dano.js';
 
 const $ = (sel) => document.querySelector(sel);
 const fmtInt = new Intl.NumberFormat('pt-BR');
+const fmtValorDm = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const AMOSTRA_PEQUENA = 5;
 
 const estado = {
@@ -316,7 +317,7 @@ function renderizarDetalhe() {
       el('td', {}, r.adversa || '—'),
       el('td', {}, el('span', { class: `selo-resultado selo-resultado--${r.resultado}` }, RESULTADOS[r.resultado])),
       el('td', {}, r.resultado === 'improcedente' ? seloDano('nao', 'Não', 'Pedido julgado improcedente')
-        : r.danoMoral === true ? seloDano('sim', 'Sim') : r.danoMoral === false ? seloDano('nao', 'Não') : seloDano('indef', 'A conferir'))))
+        : r.danoMoral === true ? seloDano('sim', r.valorDanoMoral ? fmtValorDm.format(r.valorDanoMoral) : 'Sim') : r.danoMoral === false ? seloDano('nao', 'Não') : seloDano('indef', 'A conferir'))))
       : el('tr', {}, el('td', { colspan: '5', class: 'vazio' }, 'Nenhuma sentença de mérito nesta tese.'))),
   );
 }

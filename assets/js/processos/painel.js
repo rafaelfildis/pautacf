@@ -44,6 +44,7 @@ const estado = {
 const LINHAS_RANKING = 20;
 
 const fmtInt = new Intl.NumberFormat('pt-BR');
+const fmtDano = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 /** AAAA-MM-DD → dd/mm/aaaa; AAAA-MM (base publicada) → mm/aaaa. */
 const fmtData = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -492,7 +493,7 @@ function textoCelula(r, campo) {
     case 'municipio': return r.municipio || (r.unidade === 'Núcleo de Justiça 4.0' ? 'Núcleo 4.0 (estadual)' : '—');
     case 'tese': return TESES[r.tese] || r.tese;
     case 'situacao': return SITUACOES[r.situacao] || r.situacao;
-    case 'resultado': return RESULTADOS[r.resultado] + (r.danoMoral === true ? ' · dano moral' : '');
+    case 'resultado': return RESULTADOS[r.resultado] + (r.danoMoral === true ? ` · dano moral${r.valorDanoMoral ? ` de ${fmtDano.format(r.valorDanoMoral)}` : ''}` : '');
     case 'liminar': return r.liminar === 'deferida' ? 'Deferida' : r.liminar === 'indeferida' ? 'Indeferida' : '—';
     default: return r[campo] ?? '—';
   }
@@ -547,7 +548,7 @@ function renderizarProcessos(recorte) {
         const selo = criar('span', `selo-resultado selo-resultado--${r.resultado}`, RESULTADOS[r.resultado]);
         if (r.fonteResultado) selo.title = `Fonte: ${FONTES_RESULTADO[r.fonteResultado] || 'texto do último andamento'}`;
         td.appendChild(selo);
-        if (r.danoMoral === true) td.appendChild(criar('span', 'selo-dano', 'dano moral'));
+        if (r.danoMoral === true) td.appendChild(criar('span', 'selo-dano', r.valorDanoMoral ? `dano moral · ${fmtDano.format(r.valorDanoMoral)}` : 'dano moral'));
       } else td.textContent = textoCelula(r, c);
       tr.appendChild(td);
     }
@@ -759,7 +760,7 @@ function herdarDatajud(registros) {
     .filter((r) => r.numero && (r.datajud || ['autos', 'conferencia'].includes(r.fonteResultado) || r.danoMoral != null))
     .map((r) => [r.numero, r]));
   if (!publicados.size) return registros;
-  const CAMPOS = ['resultado', 'sentenca', 'dataSentenca', 'recurso', 'dataRecurso', 'liminar', 'situacao', 'transito', 'fonteResultado', 'datajud', 'tese', 'danoMoral'];
+  const CAMPOS = ['resultado', 'sentenca', 'dataSentenca', 'recurso', 'dataRecurso', 'liminar', 'situacao', 'transito', 'fonteResultado', 'datajud', 'tese', 'danoMoral', 'valorDanoMoral'];
   return registros.map((r) => {
     const p = publicados.get(r.numero);
     if (!p) return r;

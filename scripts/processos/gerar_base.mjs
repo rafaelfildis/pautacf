@@ -143,6 +143,7 @@ if (iHerdar >= 0 && opcoes[iHerdar + 1]) {
     herdados += 1;
     const novo = { ...r, tese: a.tese || r.tese };
     if (a.danoMoral !== undefined) novo.danoMoral = a.danoMoral;
+    if (a.valorDanoMoral && a.danoMoral === true) novo.valorDanoMoral = a.valorDanoMoral;
     const reformada = r.fonteResultado === 'datajud' && ['provido', 'parcial'].includes(r.recurso) && !a.recurso;
     if (a.fonteResultado === 'autos' && !reformada) {
       Object.assign(novo, { resultado: a.resultado, fonteResultado: 'autos' });
