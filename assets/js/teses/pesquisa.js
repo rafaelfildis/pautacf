@@ -9,8 +9,9 @@
  */
 
 import {
-  RESULTADOS_SENTENCA, classificarSentenca, contemPalavras, normalizarTexto, pareceAcordao, pareceSentenca, textoLimpo,
+  RESULTADOS_SENTENCA, alternativas, classificarSentenca, contemPalavras, normalizarTexto, pareceAcordao, pareceSentenca, textoLimpo,
 } from './sentenca.js';
+import { porMes, rotuloMes } from './mensal.js';
 import { seloDano, seloContagem } from './selo-dano.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -20,7 +21,7 @@ const fmtRealExato = new Intl.NumberFormat('pt-BR', { style: 'currency', currenc
 
 const DJEN_DIRETO = 'https://comunicaapi.pje.jus.br/api/v1/comunicacao';
 const POR_PAGINA = 100;
-const MAX_PAGINAS = 10; // até 1.000 publicações por tribunal e pesquisa
+const MAX_PAGINAS = 30; // até 3.000 publicações por tribunal, período de 31 dias e termo
 const PAUSA_MS = 600;
 const DJ_POR_PAGINA = 100;
 const DJ_MAX_PAGINAS = 10;
@@ -139,7 +140,14 @@ function aceitar(item, consulta) {
   return true;
 }
 
-function registrar(item, tribunal) {
+/** Alternativas da consulta encontradas no texto (rótulos das teses). */
+function tesesDe(texto, consulta) {
+  const lista = alternativas(consulta.chave);
+  const achadas = lista.filter((a) => contemPalavras(texto, a));
+  return achadas.length ? achadas : [consulta.chave].filter(Boolean);
+}
+
+function registrar(item, tribunal, consulta) {
   const chave = chaveRegistro(item);
   if (estado.registros.has(chave)) return false;
   const acordao = pareceAcordao(item);
@@ -160,6 +168,7 @@ function registrar(item, tribunal) {
     link: linkSeguro(item.link),
     certidao: item.hash ? `https://comunicaapi.pje.jus.br/api/v1/comunicacao/${encodeURIComponent(item.hash)}/certidao` : null,
     passivo: [...new Set(passivo)].slice(0, 3).join('; '),
+    teses: consulta ? tesesDe(item.texto || '', consulta) : [],
   });
   return true;
 }
@@ -186,33 +195,40 @@ async function pesquisarTribunal(tribunal, consulta, sinal, avisar) {
   const incompletas = [];
   const periodos = janelas(consulta.inicio, consulta.fim);
   // Com parte informada, a busca no DJEN vai pelo nome da parte (mais seletivo)
-  // e as palavras-chave são conferidas aqui; sem parte, vai pelas palavras-chave.
-  const texto = (consulta.parte || consulta.chave).replace(/"/g, '').trim();
-  for (const [i, [ini, fim]] of periodos.entries()) {
-    let lidasJanela = 0;
-    let completa = false;
-    for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
-      const params = {
-        siglaTribunal: tribunal,
-        texto,
-        dataDisponibilizacaoInicio: ini,
-        dataDisponibilizacaoFim: fim,
-        pagina: String(pagina),
-        itensPorPagina: String(POR_PAGINA),
-      };
-      const { itens, total } = await consultarDjen(params, sinal);
-      lidasJanela += itens.length;
-      lidasTribunal += itens.length;
-      estado.lidas += itens.length;
-      for (const item of itens) if (aceitar(item, consulta) && registrar(item, tribunal)) novas += 1;
-      avisar(`${tribunal}: ${fmtInt.format(lidasTribunal)} publicações lidas, ${novas} sentenças`
-        + (periodos.length > 1 ? ` · período ${i + 1} de ${periodos.length}` : ''));
-      renderizarResultados();
-      if (itens.length < POR_PAGINA || (total && lidasJanela >= total)) { completa = true; break; }
+  // e as palavras-chave são conferidas aqui; sem parte, vai por cada alternativa.
+  const textos = consulta.parte
+    ? [consulta.parte.replace(/"/g, '').trim()]
+    : alternativas(consulta.chave).map((a) => a.replace(/"/g, '').trim());
+  const passos = textos.length * periodos.length;
+  let passo = 0;
+  for (const texto of textos) {
+    for (const [ini, fim] of periodos) {
+      passo += 1;
+      let lidasJanela = 0;
+      let completa = false;
+      for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+        const params = {
+          siglaTribunal: tribunal,
+          texto,
+          dataDisponibilizacaoInicio: ini,
+          dataDisponibilizacaoFim: fim,
+          pagina: String(pagina),
+          itensPorPagina: String(POR_PAGINA),
+        };
+        const { itens, total } = await consultarDjen(params, sinal);
+        lidasJanela += itens.length;
+        lidasTribunal += itens.length;
+        estado.lidas += itens.length;
+        for (const item of itens) if (aceitar(item, consulta) && registrar(item, tribunal, consulta)) novas += 1;
+        avisar(`${tribunal}: ${fmtInt.format(lidasTribunal)} publicações lidas, ${novas} sentenças`
+          + (passos > 1 ? ` · etapa ${passo} de ${passos}` : ''));
+        renderizarResultados();
+        if (itens.length < POR_PAGINA || (total && lidasJanela >= total)) { completa = true; break; }
+        await espera(PAUSA_MS, sinal);
+      }
+      if (!completa) incompletas.push(`${dataBr(ini)} a ${dataBr(fim)}${textos.length > 1 ? ` (${texto})` : ''}`);
       await espera(PAUSA_MS, sinal);
     }
-    if (!completa) incompletas.push(`${dataBr(ini)} a ${dataBr(fim)}`);
-    await espera(PAUSA_MS, sinal);
   }
   return { novas, lidasTribunal, completo: !incompletas.length, incompletas };
 }
@@ -337,6 +353,7 @@ function renderizarResultados() {
   const porTribunal = agrupar(lista, (r) => r.tribunal).sort((a, b) => b.merito - a.merito || b.total - a.total);
   renderizarBarras(porTribunal);
   renderizarTabelaTribunais(porTribunal, t);
+  renderizarMensal(lista);
   renderizarOrgaos(lista);
   renderizarDecisoes(lista);
 }
@@ -375,6 +392,91 @@ function renderizarTabelaTribunais(grupos, total) {
     el('tbody', {}, grupos.map((g) => linha(g, g.chave))),
     el('tfoot', {}, linha(total, 'Total')),
   );
+}
+
+// ------------------------------------------------------------ mês a mês
+
+function dadosMensais(lista) {
+  const c = estado.consulta;
+  if (!c || !c.inicio || !c.fim) return null;
+  const tese = $('#rMensalTese').value;
+  const datas = lista.map((r) => String(r.data || '').slice(0, 10)).filter(Boolean).sort();
+  const tribunais = c.numero ? [...new Set(lista.map((r) => r.tribunal))] : c.tribunais;
+  const inicio = c.numero ? (datas[0] || c.inicio) : c.inicio;
+  const fim = c.numero ? (datas.at(-1) || c.fim) : c.fim;
+  return { tribunais, tese, ...porMes(tese ? lista.filter((r) => r.teses?.includes(tese)) : lista, tribunais, inicio, fim) };
+}
+
+function atualizarTesesMensal() {
+  const sel = $('#rMensalTese');
+  const teses = alternativas(estado.consulta?.chave || '');
+  sel.replaceChildren(el('option', { value: '' }, 'Todas as teses'), ...teses.map((t) => el('option', { value: t }, t)));
+  sel.value = '';
+  sel.closest('label').hidden = teses.length < 2;
+}
+
+function renderizarMensal(lista) {
+  const d = dadosMensais(lista);
+  if (!d) return;
+  const { linhas, totais, ranking, tribunais } = d;
+  const totalDm = tribunais.reduce((s, t) => s + totais[t].dm, 0);
+  const lider = ranking[0];
+  const resumo = $('#rMensalResumo');
+  if (!totalDm) {
+    resumo.textContent = 'Nenhuma procedência com dano moral identificada até agora.';
+  } else {
+    const med = mediana(totais[lider].valores);
+    const seguintes = ranking.slice(1).filter((t) => totais[t].dm).slice(0, 3);
+    resumo.replaceChildren(
+      'No período, ', el('strong', {}, lider),
+      ` teve mais procedências com dano moral: ${totais[lider].dm} de ${totalDm} (${pct(totais[lider].dm, totalDm)}),`
+        + ` liderando em ${totais[lider].liderancas} de ${linhas.filter((l) => l.total).length} meses com condenação`
+        + `${med ? `; dano moral mediano de ${fmtReal.format(med)}` : ''}.`
+        + (seguintes.length ? ` Em seguida: ${seguintes.map((t) => `${t} (${totais[t].dm})`).join(', ')}.` : ''),
+    );
+  }
+  const celula = (g, ehLider) => el('td', {
+    class: `num${g.dm ? '' : ' zero'}${ehLider ? ' lider' : ''}`,
+    title: g.merito ? `${g.dm} com dano moral · ${g.procedentes} procedentes em ${g.merito} sentenças de mérito` : 'Nenhuma sentença de mérito',
+  }, g.dm ? fmtInt.format(g.dm) : '—');
+  const vazias = (n) => Array.from({ length: n }, () => el('td', {}, ''));
+  $('#rTabelaMensal').replaceChildren(
+    el('thead', {}, el('tr', {},
+      el('th', { scope: 'col' }, 'Mês'), ...tribunais.map((t) => el('th', { class: 'num', scope: 'col' }, t)),
+      el('th', { class: 'num', scope: 'col' }, 'Total'), el('th', { scope: 'col' }, 'Líder do mês'), el('th', { scope: 'col' }, 'Vara com mais condenações'))),
+    el('tbody', {}, linhas.map((l) => el('tr', {},
+      el('td', {}, rotuloMes(l.mes)), ...tribunais.map((t) => celula(l.celulas[t], l.lideres.includes(t))),
+      el('td', { class: 'num destaque' }, l.total ? fmtInt.format(l.total) : '—'),
+      el('td', {}, l.lideres.length ? `${l.lideres.join(', ')} (${l.celulas[l.lideres[0]].dm})` : '—'),
+      el('td', { class: 'mensal__orgao' }, l.orgaoLider ? `${l.orgaoLider.orgao} — ${l.orgaoLider.tribunal} (${l.orgaoLider.dm})` : '—')))),
+    el('tfoot', {},
+      el('tr', {}, el('td', {}, 'Total'), ...tribunais.map((t) => el('td', { class: 'num' }, fmtInt.format(totais[t].dm))),
+        el('td', { class: 'num' }, fmtInt.format(totalDm)), el('td', {}, totalDm ? `${lider} (${totais[lider].dm})` : '—'), ...vazias(1)),
+      el('tr', {}, el('td', {}, 'Meses na liderança'), ...tribunais.map((t) => el('td', { class: 'num' }, fmtInt.format(totais[t].liderancas))), ...vazias(3)),
+      el('tr', {}, el('td', {}, 'Taxa com dano moral'),
+        ...tribunais.map((t) => el('td', { class: 'num', title: 'procedências com dano moral ÷ sentenças de mérito' }, pct(totais[t].dm, totais[t].merito))), ...vazias(3))),
+  );
+}
+
+function exportarCsvMensal() {
+  const d = dadosMensais([...estado.registros.values()]);
+  if (!d) return;
+  const { linhas, totais, tribunais } = d;
+  const cab = ['Mês', ...tribunais, 'Total', 'Líder do mês', 'Vara com mais condenações'];
+  const corpo = linhas.map((l) => [rotuloMes(l.mes), ...tribunais.map((t) => l.celulas[t].dm), l.total,
+    l.lideres.join(', '), l.orgaoLider ? `${l.orgaoLider.orgao} (${l.orgaoLider.tribunal}) - ${l.orgaoLider.dm}` : '']);
+  corpo.push(['Total', ...tribunais.map((t) => totais[t].dm), tribunais.reduce((s, t) => s + totais[t].dm, 0), '', '']);
+  corpo.push(['Meses na liderança', ...tribunais.map((t) => totais[t].liderancas), '', '', '']);
+  const seguro = (v) => {
+    const x = String(v ?? '');
+    const t = /^[=+\-@]/.test(x) ? `'${x}` : x;
+    return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const blob = new Blob([`﻿${[cab, ...corpo].map((l) => l.map(seguro).join(';')).join('\n')}`], { type: 'text/csv;charset=utf-8' });
+  const c = estado.consulta;
+  const sufixo = d.tese ? `-${d.tese.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\W+/g, '-').toLowerCase()}` : '';
+  const a = el('a', { href: URL.createObjectURL(blob), download: `dano-moral-mes-a-mes-${c.inicio}_${c.fim}${sufixo}.csv` });
+  document.body.append(a); a.click(); a.remove();
 }
 
 function renderizarOrgaos(lista) {
@@ -510,6 +612,7 @@ async function pesquisar(evento) {
   estado.controle = new AbortController();
   const { signal } = estado.controle;
   Object.assign(estado, { registros: new Map(), lidas: 0, pagina: 1, consulta });
+  atualizarTesesMensal();
   $('#rDatajud').hidden = true;
   $('#btnPesquisar').disabled = true;
   $('#btnCancelar').hidden = false;
@@ -596,9 +699,9 @@ function exportarCsv() {
     const t = /^[=+\-@]/.test(s) ? `'${s}` : s;
     return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  const linhas = [['Publicação', 'Tribunal', 'Vara/juizado', 'Processo', 'Tipo', 'Resultado', 'Dano moral', 'Valor do dano moral', 'Polo passivo', 'Inteiro teor', 'Dispositivo']];
+  const linhas = [['Publicação', 'Tribunal', 'Vara/juizado', 'Processo', 'Tipo', 'Tese', 'Resultado', 'Dano moral', 'Valor do dano moral', 'Polo passivo', 'Inteiro teor', 'Dispositivo']];
   for (const r of lista) {
-    linhas.push([dataBr(r.data), r.tribunal, r.orgao, r.processo, r.tipo, r.acordao ? 'Acórdão' : RESULTADOS_SENTENCA[r.resultado],
+    linhas.push([dataBr(r.data), r.tribunal, r.orgao, r.processo, r.tipo, (r.teses || []).join(' + '), r.acordao ? 'Acórdão' : RESULTADOS_SENTENCA[r.resultado],
       r.danoMoral === true ? 'Sim' : r.danoMoral === false ? 'Não' : '', r.valor ? r.valor.toFixed(2).replace('.', ',') : '', r.passivo, r.link || '', r.trecho]);
   }
   const blob = new Blob([`﻿${linhas.map((l) => l.map(seguro).join(';')).join('\n')}`], { type: 'text/csv;charset=utf-8' });
@@ -660,6 +763,8 @@ function ligar() {
   $('#formPesquisa').addEventListener('submit', pesquisar);
   $('#btnCancelar').addEventListener('click', () => estado.controle?.abort());
   $('#btnCsvPesquisa').addEventListener('click', exportarCsv);
+  $('#btnCsvMensal').addEventListener('click', exportarCsvMensal);
+  $('#rMensalTese').addEventListener('change', () => renderizarMensal([...estado.registros.values()]));
   $('#rFiltroResultado').addEventListener('click', (e) => {
     const b = e.target.closest('[data-filtro]');
     if (!b) return;

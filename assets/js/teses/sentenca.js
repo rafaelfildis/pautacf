@@ -144,12 +144,23 @@ export function pareceAcordao(item) {
 }
 
 /** Todas as palavras-chave aparecem no texto? Entre aspas, vale a frase exata. */
-export function contemPalavras(texto, consulta) {
-  const n = normalizarTexto(texto);
-  const frases = [...String(consulta || '').matchAll(/"([^"]+)"/g)].map((m) => normalizarTexto(m[1]));
-  const resto = normalizarTexto(String(consulta || '').replace(/"[^"]*"/g, ' '))
+/** Alternativas da consulta: separadas por vírgula, ponto e vírgula, barra vertical, quebra de linha ou " OU ". */
+export function alternativas(consulta) {
+  return String(consulta || '').split(/\s*(?:[;,|\n]|\sOU\s)\s*/).map((a) => a.trim()).filter((a) => a.replace(/"/g, '').trim().length >= 3);
+}
+
+function contemTodas(n, consulta) {
+  const frases = [...consulta.matchAll(/"([^"]+)"/g)].map((m) => normalizarTexto(m[1]));
+  const resto = normalizarTexto(consulta.replace(/"[^"]*"/g, ' '))
     .split(' ').filter((p) => p.length >= 3 && !['dos', 'das', 'com', 'por', 'para', 'sem', 'que'].includes(p));
   return frases.every((f) => n.includes(f)) && resto.every((p) => n.includes(p));
+}
+
+/** Verdadeiro se o texto tem todas as palavras de ao menos uma das alternativas. */
+export function contemPalavras(texto, consulta) {
+  const n = normalizarTexto(texto);
+  const lista = alternativas(consulta);
+  return lista.length ? lista.some((a) => contemTodas(n, a)) : contemTodas(n, String(consulta || ''));
 }
 
 export const RESULTADOS_RECURSO = {
