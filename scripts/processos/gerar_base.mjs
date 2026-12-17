@@ -19,7 +19,13 @@
  * --herdar reaproveita, pelo número do processo, o que a base anterior já tinha
  * de conferência: a tese refinada, o dano moral e o resultado conferido nos
  * autos. Serve para atualizar a base com uma exportação nova sem refazer a
- * conferência.
+ * conferência. Processo que já tinha resultado não volta a "pendente" só porque
+ * a fonte desta rodada (DataJud) não trouxe o julgamento.
+ *
+ * --manter-ausentes (junto com --herdar) mantém na base, como estavam, os
+ * processos da base anterior que não vieram na exportação. Use quando a
+ * exportação do Astrea for parcial (por exemplo, só processos ativos), para que
+ * arquivados e sentenciados não sumam do painel.
  *
  * --massa aplica por último a base da aba Demandas de massa (a mais recente
  * conferência das teses Tarifa de Comunicação Digital e Débito Seguro):
@@ -135,8 +141,11 @@ if (iConf >= 0 && opcoes[iConf + 1]) {
 // Conferência herdada da base publicada anterior.
 const iHerdar = opcoes.indexOf('--herdar');
 let herdados = 0;
+let preservados = 0;
+let registrosAnteriores = [];
 if (iHerdar >= 0 && opcoes[iHerdar + 1]) {
-  const anterior = new Map(JSON.parse(readFileSync(opcoes[iHerdar + 1], 'utf-8')).registros.map((r) => [r.numero, r]));
+  registrosAnteriores = JSON.parse(readFileSync(opcoes[iHerdar + 1], 'utf-8')).registros;
+  const anterior = new Map(registrosAnteriores.map((r) => [r.numero, r]));
   registros = registros.map((r) => {
     const a = anterior.get(r.numero);
     if (!a) return r;
@@ -147,6 +156,13 @@ if (iHerdar >= 0 && opcoes[iHerdar + 1]) {
     if (a.fonteResultado === 'autos' && !reformada) {
       Object.assign(novo, { resultado: a.resultado, fonteResultado: 'autos' });
       if (novo.situacao === 'em_andamento' && a.resultado !== 'pendente') novo.situacao = 'sentenciado';
+    } else if (novo.resultado === 'pendente' && a.resultado && a.resultado !== 'pendente') {
+      // Sentença não "desaparece": se a fonte desta rodada não trouxe o julgamento
+      // (DataJud incompleto ou fora do ar), fica o resultado já apurado.
+      Object.assign(novo, { resultado: a.resultado, sentenca: novo.sentenca ?? a.sentenca, fonteResultado: a.fonteResultado });
+      if (novo.recurso == null && a.recurso != null) novo.recurso = a.recurso;
+      if (novo.situacao === 'em_andamento') novo.situacao = a.situacao === 'em_andamento' ? 'sentenciado' : a.situacao;
+      preservados += 1;
     }
     return novo;
   });
@@ -173,6 +189,17 @@ if (iMassa >= 0 && opcoes[iMassa + 1]) {
   });
 }
 
+// Processos da base anterior fora desta exportação (exportação parcial): seguem como estavam.
+let mantidos = [];
+if (opcoes.includes('--manter-ausentes')) {
+  if (!registrosAnteriores.length) {
+    console.error('--manter-ausentes exige --herdar <processos-base.json anterior>.');
+    process.exit(1);
+  }
+  const exportados = new Set(registros.map((r) => r.numero));
+  mantidos = registrosAnteriores.filter((r) => !exportados.has(r.numero));
+}
+
 // Dicionário de origens: só entra o que veio do texto do foro/vara, sem conflito.
 const aprendidas = { ...origens };
 for (const [origem, r] of origensAprendidas(registros)) aprendidas[origem] ??= r.municipio;
@@ -183,6 +210,7 @@ writeFileSync(caminhoOrigens, `${JSON.stringify({
 }, null, 1)}\n`);
 
 const datas = registros.map((r) => r.ultimoAndamento).filter(Boolean).sort();
+const publicados = [...registros.map(paraPublicacao), ...mantidos].map((r, i) => ({ ...r, id: i + 1 }));
 const base = {
   versao: 1,
   geradoEm: new Date().toISOString().slice(0, 10),
@@ -192,10 +220,11 @@ const base = {
     : 'Exportação de processos do Astrea — sem nome de cliente')
     + (conferidos ? ` + conferência nos autos (${conferidos} processos)` : '')
     + (herdados ? ` + conferência herdada da base anterior (${herdados} processos)` : '')
-    + (daMassa ? ` + Demandas de massa (${daMassa} processos)` : ''),
+    + (daMassa ? ` + Demandas de massa (${daMassa} processos)` : '')
+    + (mantidos.length ? ` + ${mantidos.length} processos mantidos da base anterior (fora da exportação)` : ''),
   datajud: datajudEm,
-  total: registros.length,
-  registros: registros.map(paraPublicacao),
+  total: publicados.length,
+  registros: publicados,
 };
 writeFileSync(resolve(DADOS, 'processos-base.json'), `${JSON.stringify(base)}\n`);
 
@@ -209,6 +238,8 @@ const contagem = (campo) => Object.entries(registros.reduce((acc, r) => ({ ...ac
   .sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(' · ');
 console.log(`${registros.length} processos classificados${conferidos ? ` · ${conferidos} com resultado conferido nos autos` : ''}.`);
 if (herdados || daMassa) console.log(`Herdados da base anterior: ${herdados} · aplicados da aba Demandas de massa: ${daMassa}`);
+if (preservados) console.log(`Resultado mantido da base anterior (fonte desta rodada sem o julgamento): ${preservados}`);
+if (mantidos.length) console.log(`Mantidos da base anterior (fora da exportação): ${mantidos.length} · total publicado: ${publicados.length}`);
 console.log(`Tese — ${contagem('tese')}`);
 console.log(`Dano moral — ${contagem('danoMoral')}`);
 console.log(`Resultado — ${contagem('resultado')}`);

@@ -16,7 +16,7 @@
  * da Pesquisa nacional (botão ⚙ na página Análise de teses).
  */
 
-const CHAVE_PUBLICA = 'cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==';
+const CHAVE_PUBLICA = 'TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==';
 const ORIGENS_PADRAO = 'https://rafaelfildis.github.io';
 
 function cabecalhosCors(origem) {

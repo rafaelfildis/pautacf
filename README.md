@@ -346,6 +346,10 @@ node scripts/processos/gerar_base.mjs caminho/para/Processos.xlsx --datajud data
   --herdar /tmp/base-anterior.json --massa assets/data/demandas-massa.json
 ```
 
+Se a exportação for parcial (por exemplo, só processos ativos, sem os arquivados), acrescente
+`--manter-ausentes`: os processos da base anterior que não vieram na planilha continuam na base
+como estavam, em vez de sumir do painel.
+
 ### Índice de prioridade e recomendação
 
 Com poucas decisões por comarca, a taxa bruta engana (1 procedente em 1 decisão vira

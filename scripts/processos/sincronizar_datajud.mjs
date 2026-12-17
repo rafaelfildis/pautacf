@@ -24,7 +24,7 @@ import { lerCnj } from '../../assets/js/processos/classificar.js';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHAVE = process.env.DATAJUD_API_KEY
-  || 'cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==';
+  || 'TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==';
 const URL_BASE = 'https://api-publica.datajud.cnj.jus.br';
 
 const UF_TJ = {
@@ -44,21 +44,36 @@ export function indiceDoTribunal(cnj) {
 
 const espera = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-async function consultar(indice, digitos) {
+// Lotes maiores voltaram incompletos sem aviso de erro (o DataJud é lento e corta a busca).
+const LOTE = 20;
+
+/** Uma consulta para vários processos do mesmo tribunal; devolve as fontes agrupadas pelo número. */
+async function consultarLote(indice, digitos) {
   for (let tentativa = 0; tentativa < 5; tentativa++) {
     try {
       const resp = await fetch(`${URL_BASE}/${indice}/_search`, {
         method: 'POST',
         headers: { Authorization: `APIKey ${CHAVE}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ size: 20, query: { match: { numeroProcesso: digitos } } }),
+        body: JSON.stringify({ size: digitos.length * 10, query: { terms: { numeroProcesso: digitos } } }),
       });
       if (resp.status === 429 || resp.status >= 500) throw new Error(`HTTP ${resp.status}`);
       if (!resp.ok) return { erro: `HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}` };
       const json = await resp.json();
-      return { fontes: json.hits.hits.map((h) => h._source) };
+      // Resposta parcial (shard com falha, tempo esgotado ou menos documentos que o total) é refeita.
+      const total = json.hits?.total?.value ?? 0;
+      if (json.timed_out || json._shards?.failed > 0 || json.hits.hits.length < Math.min(total, digitos.length * 10)) {
+        throw new Error(`resposta parcial (${json.hits.hits.length} de ${total})`);
+      }
+      const porNumero = new Map();
+      for (const h of json.hits.hits) {
+        const n = h._source.numeroProcesso;
+        if (!porNumero.has(n)) porNumero.set(n, []);
+        porNumero.get(n).push(h._source);
+      }
+      return { porNumero };
     } catch (erro) {
       if (tentativa === 4) return { erro: String(erro.message || erro) };
-      await espera(1000 * 2 ** tentativa);
+      await espera(5000 * 2 ** tentativa);
     }
   }
   return { erro: 'sem resposta' };
@@ -84,19 +99,35 @@ async function main() {
     if (cnj && indice) alvos.push({ numero: cnj.formatado, digitos: cnj.digitos, indice });
   }
 
+  // Consulta em lotes: uma chamada por tribunal traz até LOTE processos (consulta "terms"),
+  // em vez de uma por processo — o DataJud leva dezenas de segundos por chamada.
   const resultados = {};
+  const porIndice = new Map();
+  for (const a of alvos) {
+    if (!porIndice.has(a.indice)) porIndice.set(a.indice, []);
+    porIndice.get(a.indice).push(a);
+  }
+  const lotes = [];
+  for (const [indice, lista] of porIndice) {
+    for (let i = 0; i < lista.length; i += LOTE) lotes.push({ indice, alvos: lista.slice(i, i + LOTE) });
+  }
   let feitos = 0;
-  const fila = [...alvos];
+  const fila = [...lotes];
   const trabalhador = async () => {
     while (fila.length) {
-      const a = fila.shift();
-      const r = await consultar(a.indice, a.digitos);
-      resultados[a.numero] = { indice: a.indice, consultadoEm: new Date().toISOString(), ...r };
-      feitos += 1;
-      if (feitos % 25 === 0) console.log(`${feitos}/${alvos.length}`);
+      const lote = fila.shift();
+      const r = await consultarLote(lote.indice, lote.alvos.map((a) => a.digitos));
+      const consultadoEm = new Date().toISOString();
+      for (const a of lote.alvos) {
+        resultados[a.numero] = r.erro
+          ? { indice: a.indice, consultadoEm, erro: r.erro }
+          : { indice: a.indice, consultadoEm, fontes: r.porNumero.get(a.digitos) || [] };
+      }
+      feitos += lote.alvos.length;
+      console.log(`${feitos}/${alvos.length} (${lote.indice})`);
     }
   };
-  await Promise.all(Array.from({ length: 4 }, trabalhador));
+  await Promise.all(Array.from({ length: 2 }, trabalhador));
 
   mkdirSync(dirname(saida), { recursive: true });
   writeFileSync(saida, JSON.stringify({ geradoEm: new Date().toISOString(), processos: resultados }));
