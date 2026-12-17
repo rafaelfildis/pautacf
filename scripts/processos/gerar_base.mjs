@@ -171,11 +171,12 @@ if (iHerdar >= 0 && opcoes[iHerdar + 1]) {
 // Base da aba Demandas de massa: a conferência mais recente das duas teses.
 const iMassa = opcoes.indexOf('--massa');
 let daMassa = 0;
+let aplicarMassa = (r) => r;
 if (iMassa >= 0 && opcoes[iMassa + 1]) {
   const massa = new Map(JSON.parse(readFileSync(opcoes[iMassa + 1], 'utf-8')).processos.map((p) => [p.n, p]));
   const TESE = { tcd: 'tarifa_comunicacao_digital', seguro: 'debito_seguro' };
   const RESULTADO = { procedente: 'procedente', parcial: 'parcial', improcedente: 'improcedente', extinto: 'sem_merito', acordo: 'acordo', aguardando: 'pendente' };
-  registros = registros.map((r) => {
+  aplicarMassa = (r) => {
     const p = massa.get(r.numero);
     if (!p) return r;
     daMassa += 1;
@@ -186,7 +187,8 @@ if (iMassa >= 0 && opcoes[iMassa + 1]) {
       if (novo.situacao === 'em_andamento' && resultado !== 'pendente') novo.situacao = 'sentenciado';
     }
     return novo;
-  });
+  };
+  registros = registros.map(aplicarMassa);
 }
 
 // Processos da base anterior fora desta exportação (exportação parcial): seguem como estavam.
@@ -197,7 +199,8 @@ if (opcoes.includes('--manter-ausentes')) {
     process.exit(1);
   }
   const exportados = new Set(registros.map((r) => r.numero));
-  mantidos = registrosAnteriores.filter((r) => !exportados.has(r.numero));
+  // A aba Demandas de massa vale também para eles (conferência mais recente).
+  mantidos = registrosAnteriores.filter((r) => !exportados.has(r.numero)).map(aplicarMassa);
 }
 
 // Dicionário de origens: só entra o que veio do texto do foro/vara, sem conflito.
