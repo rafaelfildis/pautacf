@@ -59,8 +59,10 @@ for (const item of conferencia.itens || []) {
       log.dano.push(`${p.n} ${p.m}/${p.uf}: dano moral ${s.danoMoral ? 'sim' : 'não'}`);
     }
     if (p.r === novo) {
+      // Dano moral não lido no texto do DJEN: vale o que a aba já tem conferido.
+      const danoMoral = s.danoMoral ?? p.dm ?? null;
       const dm = ['procedente', 'parcial'].includes(novo)
-        ? (s.danoMoral === true ? `, com dano moral${s.valor ? ` de ${real(s.valor)}` : ''}` : s.danoMoral === false ? ', sem dano moral' : '; dano moral a conferir')
+        ? (danoMoral === true ? `, com dano moral${s.valor ? ` de ${real(s.valor)}` : ''}` : danoMoral === false ? ', sem dano moral' : '; dano moral a conferir')
         : '';
       notas.push(`DJEN: sentença publicada em ${br(s.data)} ${TXT[s.resultado]}${dm}.`);
     }
